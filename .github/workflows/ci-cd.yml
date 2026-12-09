@@ -1,0 +1,104 @@
+
+name: SauceDemo CI-CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+
+  test:
+    name: Run Selenium Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set Up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Set Up Chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Install Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Automated Tests
+        run: |
+          mkdir -p Reports Screenshots
+          pytest test/ -v --html=Reports/report.html --self-contained-html
+
+      - name: Upload Test Report and Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-and-evidence
+          path: |
+            Reports/
+            Screenshots/
+          if-no-files-found: warn
+
+  deploy:
+    name: Deploy Test Report
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download Test Report
+        uses: actions/download-artifact@v4
+        with:
+          name: test-report-and-evidence
+          path: downloaded-report
+
+      - name: Prepare Website
+        run: |
+          mkdir -p site
+          cp downloaded-report/Reports/report.html site/report.html
+
+          cat > site/index.html <<EOF
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>SauceDemo Test Report</title>
+          </head>
+          <body>
+            <h1>SauceDemo Automated Test Report</h1>
+            <p>Tested Commit: $GITHUB_SHA</p>
+            <a href="report.html">Open HTML Test Report</a>
+          </body>
+          </html>
+          EOF
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
