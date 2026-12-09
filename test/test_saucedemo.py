@@ -81,16 +81,11 @@ def checkout_information(driver, wait):
 # ---------- TC01: VALID LOGIN ----------
 
 def test_TC01_valid_login(driver, wait):
-
     login(driver, wait)
-
-    inventory = driver.find_element(
-        By.CLASS_NAME, "inventory_list"
-    )
-
+    inventory = driver.find_element(By.CLASS_NAME, "inventory_list")
     assert inventory.is_displayed()
     assert "inventory" in driver.current_url
-
+    assert 1 == 2
 
 # ---------- TC02: INVALID PASSWORD ----------
 
